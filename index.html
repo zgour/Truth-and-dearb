@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Truth and dare online</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Mukta:wght@400;600&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --room:#201a33; --panel:#2e2649; --line:#4a3f6e; --ink:#fdf6e3; --muted:#c2b8da;
+  --marigold:#f5b128; --on-marigold:#2a1b05; --peacock:#11717c; --truth:#2467b3; --dare:#c4334d;
+  --wood:#a86a3d; --wood-dark:#7d4a2a; --glass:#2f9d5c; --glass-dark:#1d6b3d;
+  --display:"Baloo 2",system-ui,sans-serif; --body:"Mukta",system-ui,sans-serif;
+}
+[hidden]{display:none!important}
+body{margin:0;background:var(--room);color:var(--ink);font:16px/1.45 var(--body)}
+main{max-width:460px;margin:0 auto;padding:18px 16px 28px}
+section{display:flex;flex-direction:column;gap:14px}
+h1{margin:0 0 6px;font:800 32px/1.1 var(--display);text-align:center}
+h1 span{color:var(--marigold)}
+.status{margin:0 0 12px;text-align:center;color:var(--muted);font-size:14px;min-height:1.45em}
+label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--muted)}
+input{width:100%;box-sizing:border-box;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:600 18px var(--body)}
+#code{text-transform:uppercase;letter-spacing:.2em;text-align:center}
+button{font:800 20px var(--display);border-radius:999px;padding:11px 20px;cursor:pointer;border:2px solid var(--marigold);background:var(--marigold);color:var(--on-marigold)}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line);font-size:17px}
+button:disabled{opacity:.55;cursor:default}
+input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.or{text-align:center;color:var(--muted);margin:0}
+.bigcode{margin:0;text-align:center;font:800 46px/1.2 var(--display);letter-spacing:.16em;color:var(--marigold);user-select:all}
+.center{text-align:center;margin:0}
+.link{margin:0;text-align:center;font-size:13px;color:var(--muted);overflow-wrap:anywhere;user-select:all}
+.floor{width:100%;max-width:max(280px,min(100%,58vh));aspect-ratio:1;margin:0 auto;border-radius:18px;position:relative;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 118px,rgba(0,0,0,.28) 118px 120px),
+    repeating-linear-gradient(0deg,var(--wood-dark) 0 2px,transparent 2px 40px),
+    repeating-linear-gradient(0deg,var(--wood) 0 40px,#99602f 40px 80px,#b27446 80px 120px);
+  box-shadow:inset 0 0 40px rgba(0,0,0,.4)}
+.disc{position:absolute;inset:6%;border-radius:50%;overflow:hidden;container-type:size;cursor:pointer;border:5px solid var(--ink);box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.disc.pop{animation:pop .45s ease-out}
+@keyframes pop{from{transform:scale(.82) rotate(-25deg)}to{transform:none}}
+.half{position:absolute;left:0;right:0;height:50%;display:flex;justify-content:center;transition:filter .3s}
+.half.a{top:0;align-items:flex-start;background:var(--marigold);color:var(--on-marigold)}
+.half.b{bottom:0;align-items:flex-end;background:var(--peacock);color:#fff}
+.td .half.a{background:var(--truth);color:#fff}
+.td .half.b{background:var(--dare);color:#fff}
+.half b{font:800 9cqw/1.3 var(--display);max-width:58%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-block:5cqw}
+.decided .half:not(.win){filter:brightness(.4) saturate(.5)}
+.bottle{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 7px 6px rgba(0,0,0,.45))}
+.bottle svg{position:absolute;left:50%;top:50%;height:56%;aspect-ratio:60/210;transform:translate(-50%,-50%) rotate(90deg)}
+.result{margin:0;min-height:2.9em;display:flex;align-items:center;justify-content:center;text-align:center;font:600 22px/1.3 var(--display);overflow-wrap:anywhere}
+.idea{margin:0;background:var(--panel);border-radius:12px;padding:12px 14px;text-align:center;font-size:18px}
+@media (prefers-reduced-motion:reduce){.disc.pop{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Truth <span>ya</span> Dare</h1>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <section id="lobby">
+    <label for="name">Tumhara naam<input id="name" maxlength="14" autocomplete="off" placeholder="Apna naam likho"></label>
+    <button id="create" type="button">Room banao</button>
+    <p class="or" id="or">ya dost ke room mein judo</p>
+    <label for="code">Room code<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <button id="join" type="button" class="ghost">Room join karo</button>
+  </section>
+
+  <section id="waiting" hidden>
+    <p class="center">Tumhara room code</p>
+    <p class="bigcode" id="bigcode"></p>
+    <button id="share" type="button">Dost ko bhejo</button>
+    <p class="link" id="link"></p>
+    <p class="center">Dost ke judte hi game shuru ho jayega. Yeh page khula rakhna.</p>
+  </section>
+
+  <section id="game" hidden>
+    <div class="floor">
+      <div class="disc" id="disc">
+        <div class="half a" id="halfA"><b id="labA"></b></div>
+        <div class="half b" id="halfB"><b id="labB"></b></div>
+      </div>
+      <div class="bottle" aria-hidden="true">
+        <svg id="bottle" viewBox="0 0 60 210">
+          <path d="M8 90Q8 74 22 62V22H38V62Q52 74 52 90V192Q52 205 39 205H21Q8 205 8 192Z" fill="var(--glass)" stroke="var(--glass-dark)" stroke-width="3"/>
+          <rect x="19" y="5" width="22" height="19" rx="4" fill="#e0453a" stroke="#8f241d" stroke-width="2"/>
+          <rect x="9.5" y="118" width="41" height="44" fill="#fdf6e3"/>
+          <circle cx="30" cy="140" r="10" fill="#f5b128"/>
+          <rect x="15" y="88" width="6" height="26" rx="3" fill="#fff" opacity=".45"/>
+          <rect x="15" y="168" width="6" height="26" rx="3" fill="#fff" opacity=".45"/>
+        </svg>
+      </div>
+    </div>
+    <p class="result" id="result" aria-live="polite"></p>
+    <button id="main" type="button"></button>
+    <button id="ideaBtn" type="button" class="ghost" hidden></button>
+    <p class="idea" id="idea" hidden></p>
+    <button id="rejoin" type="button" class="ghost" hidden>Dobara jodo</button>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var IDEAS = [
+    [
+      'Tumhari sabse embarrassing school wali yaad kya hai?',
+      'Aakhri baar tumne kis baat par jhooth bola tha?',
+      'Bachpan mein tum kaunsi ajeeb baat ko sach maante the?',
+      'Kaunsi ek aadat tum chhodna chahte ho?',
+      'Kaunsa gaana tum chupke se baar baar sunte ho?',
+      'Saamne wale ki kaunsi baat tumhe sabse acchi lagti hai?',
+      'Sabse bekaar cheez kaunsi hai jispar tumne paise udaaye?',
+      'Tumhe sabse zyada kis cheez se darr lagta hai?'
+    ],
+    [
+      'Bina hase 10 second tak camera mein dekho.',
+      'Kisi film ka dialogue poori acting ke saath bolo.',
+      'Murge ki tarah 3 baar kukdu-koo karo.',
+      '30 second tak bina ruke dance karo.',
+      'Saamne wale ki acting karke dikhao.',
+      'Naak band karke koi gaana gaao.',
+      'Apna naam ulta bol kar dikhao, teen baar.',
+      'Agle round tak har baat gaane ki tarah bolo.'
+    ]
+  ];
+  var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var peer = null, conn = null, isHost = false, roomCode = '', connected = false;
+  var s = null, shownAngle = null, shownStep = null, replyTimer = null, joinTimer = null, spinTimer = null;
+  var lastSeen = 0;
+  /* same phone keeps the same id, so it can take its own seat back */
+  var cid = Math.random().toString(36).slice(2);
+  try { cid = localStorage.getItem('tod-cid') || cid; localStorage.setItem('tod-cid', cid); } catch (e) {}
+
+  function status(t){ $('status').textContent = t; }
+  function show(view){ ['lobby','waiting','game'].forEach(function(v){ $(v).hidden = v !== view; }); }
+  function clean(n, fallback){ return String(n || '').trim().slice(0, 14) || fallback; }
+  function myName(){
+    var n = clean($('name').value, '');
+    try { localStorage.setItem('tod-my-name', n); } catch (e) {}
+    return n;
+  }
+  function setConnected(on){
+    connected = on;
+    if (on) status('Dono jude hue hain · Room ' + roomCode);
+    if (s) paint();
+  }
+  function destroy(){
+    clearTimeout(joinTimer); clearTimeout(replyTimer); clearTimeout(spinTimer);
+    var p = peer; peer = null; conn = null; connected = false;
+    if (p) p.destroy();
+  }
+  function keepAlive(p){
+    p.on('disconnected', function(){
+      setTimeout(function(){ if (p === peer && p.disconnected && !p.destroyed) p.reconnect(); }, 2000);
+    });
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+  });
+
+  /* heartbeat: a closed tab is not always reported, so notice silence */
+  setInterval(function(){
+    if (!conn || !conn.open) return;
+    if (!isHost) conn.send({ t:'ping' });
+    if (connected && Date.now() - lastSeen > 10000) {
+      setConnected(false);
+      status('Dost ke phone se jawab nahi aa raha…');
+    }
+  }, 3000);
+
+  /* ---------- drawing (same on both phones) ---------- */
+  function paint(){
+    var two = s.step === 2, done = s.phase === 'done', win = two ? s.choice : s.player;
+    var turn = s.names[s.player];
+    $('labA').textContent = two ? 'TRUTH' : s.names[0];
+    $('labB').textContent = two ? 'DARE' : s.names[1];
+    var d = $('disc');
+    d.classList.toggle('td', two);
+    d.classList.toggle('decided', done);
+    $('halfA').classList.toggle('win', done && win === 0);
+    $('halfB').classList.toggle('win', done && win === 1);
+    if (shownStep !== null && shownStep !== s.step) { d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); }
+    shownStep = s.step;
+
+    if (shownAngle !== s.angle) {
+      var b = $('bottle');
+      b.style.transition = s.phase === 'spinning' ? 'transform ' + s.ms + 'ms cubic-bezier(.15,.75,.15,1)' : 'none';
+      void b.getBoundingClientRect();
+      b.style.transform = 'translate(-50%,-50%) rotate(' + s.angle + 'deg)';
+      shownAngle = s.angle;
+    }
+
+    var text, label;
+    if (s.phase === 'spinning') { text = 'Bottle ghoom rahi hai…'; label = 'Ruko zara…'; }
+    else if (!two) {
+      text = done ? turn + ' ki baari! 🎯' : 'Dekhte hain kiski baari aati hai';
+      label = done ? 'Next ➜' : 'Bottle ghumao';
+    } else {
+      text = done ? turn + ' ko mila ' + (s.choice ? 'DARE 🔥' : 'TRUTH 🤫') : turn + ', ab Truth ya Dare?';
+      label = done ? 'Agla round' : 'Bottle ghumao';
+    }
+    $('result').textContent = text;
+    $('main').textContent = label;
+    $('main').disabled = !connected || s.phase === 'spinning';
+    $('ideaBtn').hidden = !(two && done);
+    $('ideaBtn').disabled = !connected;
+    $('ideaBtn').textContent = s.choice ? 'Dare ka idea do' : 'Sawaal ka idea do';
+    $('idea').hidden = !(two && done && s.idea);
+    $('idea').textContent = s.idea;
+    $('rejoin').hidden = connected || isHost;
+  }
+
+  /* ---------- host decides every result and sends it ---------- */
+  function send(msg){ if (conn && conn.open) conn.send(msg); }
+  function publish(){ s.seq++; send({ t:'state', s:s }); paint(); }
+
+  function act(type, seq){
+    if (seq !== s.seq) return false;
+    if (type === 'spin' && s.phase === 'ready') {
+      var pick = Math.random() < 0.5 ? 0 : 1;
+      var target = pick * 180 + (Math.random() * 120 - 60);
+      var turns = 5 + Math.floor(Math.random() * 3);
+      s.angle += turns * 360 + (((target - s.angle) % 360) + 360) % 360;
+      s.ms = 3600; s.phase = 'spinning';
+      publish();
+      spinTimer = setTimeout(function(){
+        if (s.step === 1) s.player = pick; else s.choice = pick;
+        s.phase = 'done';
+        publish();
+      }, s.ms + 60);
+    } else if (type === 'next' && s.phase === 'done') {
+      s.step = s.step === 1 ? 2 : 1; s.phase = 'ready'; s.idea = '';
+      publish();
+    } else if (type === 'idea' && s.step === 2 && s.phase === 'done') {
+      var list = IDEAS[s.choice], next;
+      do { next = list[Math.floor(Math.random() * list.length)]; } while (next === s.idea);
+      s.idea = next;
+      publish();
+    } else return false;
+    return true;
+  }
+
+  function request(type){
+    if (!connected || !s) return;
+    if (type === 'spin' && s.phase !== 'ready') return;
+    if (isHost) { act(type, s.seq); return; }
+    send({ t:type, seq:s.seq });
+    clearTimeout(replyTimer);
+    replyTimer = setTimeout(function(){
+      status('Dost ke phone se jawab nahi aa raha.');
+      setConnected(false);
+    }, 6000);
+  }
+
+  function makeCode(){
+    var a = new Uint32Array(6); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function(n){ return LETTERS[n % LETTERS.length]; }).join('');
+  }
+
+  function host(){
+    var name = myName();
+    if (!name) { status('Pehle apna naam likho.'); $('name').focus(); return; }
+    destroy();
+    isHost = true; roomCode = makeCode();
+    s = { seq:0, step:1, phase:'ready', angle:90, ms:0, player:0, choice:0, idea:'', names:[name, 'Dost'] };
+    status('Room ban raha hai…');
+    $('create').disabled = true;
+    var p = peer = new Peer('tod-' + roomCode);
+    keepAlive(p);
+    p.on('open', function(){
+      $('create').disabled = false;
+      if (connected) return;
+      $('bigcode').textContent = roomCode;
+      var web = location.protocol.indexOf('http') === 0;
+      $('link').textContent = web ? location.origin + location.pathname + '#room=' + roomCode : '';
+      $('share').textContent = web ? 'Dost ko link bhejo' : 'Code copy karo';
+      if ($('game').hidden) { show('waiting'); status('Dost ka intezaar hai…'); }
+    });
+    p.on('connection', function(c){
+      var busy = conn && conn.open && Date.now() - lastSeen < 10000 && conn.metadata && c.metadata && conn.metadata.cid !== c.metadata.cid;
+      if (busy) {
+        c.on('open', function(){ c.send({ t:'full' }); setTimeout(function(){ c.close(); }, 500); });
+        return;
+      }
+      var old = conn; conn = c;
+      if (old) old.close();
+      c.on('data', function(m){
+        if (conn !== c || !m) return;
+        lastSeen = Date.now();
+        if (m.t === 'ping') {
+          send({ t:'pong' });
+          if (!connected) { setConnected(true); send({ t:'state', s:s }); }
+        } else if (m.t === 'hello') {
+          var other = clean(m.name, 'Dost');
+          if (other.toLowerCase() === s.names[0].toLowerCase()) other = other.slice(0, 12) + ' 2';
+          s.names[1] = other;
+          connected = true; show('game'); setConnected(true);
+          publish();
+        } else if (!act(m.t, m.seq)) {
+          send({ t:'state', s:s });
+        }
+      });
+      c.on('close', function(){
+        if (conn !== c) return;
+        conn = null;
+        setConnected(false);
+        status('Dost disconnect ho gaya. Woh code ' + roomCode + ' se dobara jud sakta hai.');
+      });
+    });
+    p.on('error', function(err){
+      if (p !== peer) return;
+      $('create').disabled = false;
+      if (err.type === 'unavailable-id' && $('game').hidden && $('waiting').hidden) { host(); return; }
+      status('Connection mein dikkat aayi. Internet check karo, phir dobara try karo.');
+    });
+  }
+
+  function join(){
+    var name = myName(), code = $('code').value.trim().toUpperCase();
+    if (!name) { status('Pehle apna naam likho.'); $('name').focus(); return; }
+    if (code.length !== 6) { status('6 akshar ka room code likho.'); $('code').focus(); return; }
+    destroy();
+    isHost = false; roomCode = code;
+    status('Jud rahe hain…');
+    $('join').disabled = true;
+    var p = peer = new Peer();
+    keepAlive(p);
+    function fail(text){
+      if (p !== peer) return;
+      destroy(); $('join').disabled = false; status(text);
+      if (s) paint();
+    }
+    joinTimer = setTimeout(function(){ fail('Jud nahi paaye. Internet ya network badal kar dobara try karo.'); }, 20000);
+    p.on('open', function(){
+      if (p !== peer || conn) return;
+      var c = conn = p.connect('tod-' + code, { reliable:true, metadata:{ cid:cid } });
+      c.on('open', function(){ c.send({ t:'hello', name:name }); });
+      c.on('data', function(m){
+        if (conn !== c || !m) return;
+        lastSeen = Date.now();
+        clearTimeout(replyTimer); clearTimeout(joinTimer);
+        if (m.t === 'pong' && s && !connected) setConnected(true);
+        if (m.t === 'full') { s = null; show('lobby'); fail('Is room mein pehle se do log hain.'); return; }
+        if (m.t === 'state') {
+          s = m.s; $('join').disabled = false;
+          connected = true; show('game'); setConnected(true);
+        }
+      });
+      c.on('close', function(){
+        if (conn !== c) return;
+        conn = null;
+        setConnected(false);
+        status('Connection toot gaya.');
+      });
+    });
+    p.on('error', function(err){
+      if (err.type === 'peer-unavailable') fail('Yeh room nahi mila. Code check karo, aur dost ka page khula hona chahiye.');
+      else if (!connected) fail('Connection mein dikkat aayi. Internet check karo, phir dobara try karo.');
+    });
+  }
+
+  function guard(fn){
+    return function(){
+      if (typeof Peer === 'undefined') { status('Game poora load nahi hua. Internet check karke page refresh karo.'); return; }
+      fn();
+    };
+  }
+  $('create').addEventListener('click', guard(host));
+  $('join').addEventListener('click', guard(join));
+  $('rejoin').addEventListener('click', guard(function(){ shownAngle = null; join(); }));
+  $('main').addEventListener('click', function(){ request(s.phase === 'done' ? 'next' : 'spin'); });
+  $('disc').addEventListener('click', function(){ request('spin'); });
+  $('ideaBtn').addEventListener('click', function(){ request('idea'); });
+  $('share').addEventListener('click', function(){
+    var text = $('link').textContent || roomCode;
+    var copy = function(){
+      navigator.clipboard.writeText(text).then(
+        function(){ status('Copy ho gaya. Ab dost ko bhej do.'); },
+        function(){ status('Copy nahi hua. Code khud likh kar bhej do.'); });
+    };
+    if (navigator.share && $('link').textContent) {
+      navigator.share({ title:'Truth ya Dare', text:'Mere saath Truth ya Dare khelo!', url:text }).catch(function(e){ if (e.name !== 'AbortError') copy(); });
+    } else copy();
+  });
+
+  try { $('name').value = localStorage.getItem('tod-my-name') || ''; } catch (e) {}
+  var invited = location.hash.match(/room=([A-Za-z0-9]{6})/);
+  if (invited) {
+    $('code').value = invited[1].toUpperCase();
+    $('create').hidden = true;
+    $('or').textContent = 'Dost ne tumhe bulaya hai';
+    $('join').classList.remove('ghost');
+  }
+})();
+</script>
+</body>
+</html>
