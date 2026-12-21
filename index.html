@@ -171,7 +171,12 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
     }
   }, 3000);
 
-  /* ---------- drawing (same on both phones) ---------- */
+  /* ---------- whose turn: only that phone gets the buttons ---------- */
+  function me(){ return isHost ? 0 : 1; }
+  /* the name spin alternates between the two; after it lands, the picked player is in charge */
+  function controller(){ return s.step === 1 && s.phase !== 'done' ? s.starter : s.player; }
+
+  /* ---------- drawing ---------- */
   function paint(){
     var two = s.step === 2, done = s.phase === 'done', win = two ? s.choice : s.player;
     var turn = s.names[s.player];
@@ -193,18 +198,21 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
       shownAngle = s.angle;
     }
 
+    var mine = controller() === me(), other = s.names[controller()];
     var text, label;
     if (s.phase === 'spinning') { text = 'Bottle ghoom rahi hai…'; label = 'Ruko zara…'; }
     else if (!two) {
-      text = done ? turn + ' ki baari! 🎯' : 'Dekhte hain kiski baari aati hai';
+      text = done ? turn + ' ki baari! 🎯' : (mine ? 'Tum bottle ghumao!' : 'Bottle ghumane ki baari ' + other + ' ki hai');
       label = done ? 'Next ➜' : 'Bottle ghumao';
     } else {
       text = done ? turn + ' ko mila ' + (s.choice ? 'DARE 🔥' : 'TRUTH 🤫') : turn + ', ab Truth ya Dare?';
       label = done ? 'Agla round' : 'Bottle ghumao';
     }
+    if (!mine && s.phase !== 'spinning') label = '⏳ ' + other + ' ka intezaar…';
     $('result').textContent = text;
     $('main').textContent = label;
-    $('main').disabled = !connected || s.phase === 'spinning';
+    $('main').disabled = !connected || s.phase === 'spinning' || !mine;
+    d.style.cursor = mine && s.phase === 'ready' ? 'pointer' : 'default';
     $('ideaBtn').hidden = !(two && done);
     $('ideaBtn').disabled = !connected;
     $('ideaBtn').textContent = s.choice ? 'Dare ka idea do' : 'Sawaal ka idea do';
@@ -217,8 +225,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
   function send(msg){ if (conn && conn.open) conn.send(msg); }
   function publish(){ s.seq++; send({ t:'state', s:s }); paint(); }
 
-  function act(type, seq){
+  function act(type, seq, who){
     if (seq !== s.seq) return false;
+    if (type !== 'idea' && who !== controller()) return false;
     if (type === 'spin' && s.phase === 'ready') {
       var pick = Math.random() < 0.5 ? 0 : 1;
       var target = pick * 180 + (Math.random() * 120 - 60);
@@ -232,6 +241,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
         publish();
       }, s.ms + 60);
     } else if (type === 'next' && s.phase === 'done') {
+      if (s.step === 2) s.starter = 1 - s.starter;
       s.step = s.step === 1 ? 2 : 1; s.phase = 'ready'; s.idea = '';
       publish();
     } else if (type === 'idea' && s.step === 2 && s.phase === 'done') {
@@ -246,7 +256,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
   function request(type){
     if (!connected || !s) return;
     if (type === 'spin' && s.phase !== 'ready') return;
-    if (isHost) { act(type, s.seq); return; }
+    if (type !== 'idea' && controller() !== me()) return;
+    if (isHost) { act(type, s.seq, 0); return; }
     send({ t:type, seq:s.seq });
     clearTimeout(replyTimer);
     replyTimer = setTimeout(function(){
@@ -265,7 +276,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
     if (!name) { status('Pehle apna naam likho.'); $('name').focus(); return; }
     destroy();
     isHost = true; roomCode = makeCode();
-    s = { seq:0, step:1, phase:'ready', angle:90, ms:0, player:0, choice:0, idea:'', names:[name, 'Dost'] };
+    s = { seq:0, step:1, phase:'ready', angle:90, ms:0, player:0, starter:0, choice:0, idea:'', names:[name, 'Dost'] };
     status('Room ban raha hai…');
     $('create').disabled = true;
     var p = peer = new Peer('tod-' + roomCode);
@@ -299,7 +310,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-of
           s.names[1] = other;
           connected = true; show('game'); setConnected(true);
           publish();
-        } else if (!act(m.t, m.seq)) {
+        } else if (!act(m.t, m.seq, 1)) {
           send({ t:'state', s:s });
         }
       });
